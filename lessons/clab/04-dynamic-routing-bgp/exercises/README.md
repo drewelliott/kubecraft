@@ -16,7 +16,8 @@ Complete these exercises to understand how BGP replaces static routes with dynam
 
 2. Install gNMIc if needed:
    ```bash
-   brew install gnmic
+   brew install gnmic                                        # macOS
+   bash -c "$(curl -sL https://get-gnmic.openconfig.net)"    # Linux
    ```
 
 3. Verify cross-subnet pings FAIL -- routers only know their directly connected subnets:

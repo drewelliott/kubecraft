@@ -19,7 +19,7 @@ By the end of this lesson, you will be able to:
 - Completed Lesson 1: Containerlab Primer
 - Completed Lesson 2: IP Fundamentals
 - Completed Lesson 3: Routing Basics & Static Routes
-- gNMIc installed (`gnmic version`) -- install with `brew install gnmic`
+- gNMIc installed (`gnmic version`) -- see the [install guide](https://gnmic.openconfig.net/install/) (`brew install gnmic` on macOS)
 
 ## Video Outline
 

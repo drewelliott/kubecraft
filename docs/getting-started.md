@@ -24,6 +24,8 @@ Install these before starting. Follow each project's official install guide:
 | Docker | Container runtime | [docs.docker.com/engine/install](https://docs.docker.com/engine/install/) |
 | containerlab | Network lab orchestration | [containerlab.dev/install](https://containerlab.dev/install/) |
 | uv | Python package runner (for tests) | [docs.astral.sh/uv](https://docs.astral.sh/uv/getting-started/installation/) |
+| Ansible | Router configuration (lessons 2-3) | [docs.ansible.com](https://docs.ansible.com/ansible/latest/installation_guide/intro_installation.html) |
+| gNMIc | gNMI client (lessons 4-5) | [gnmic.openconfig.net/install](https://gnmic.openconfig.net/install/) |
 | Git | Version control | [git-scm.com](https://git-scm.com) |
 
 After installing, verify everything works:
@@ -32,8 +34,14 @@ After installing, verify everything works:
 docker version
 containerlab version
 uv --version
+ansible --version
+gnmic version
 git --version
 ```
+
+Use a current ansible-core release: the course is tested with 2.22, and lesson 2's playbook fails on 2.17. One way to get it is `uv tool install ansible-core`.
+
+**Running containerlab without sudo:** containerlab commands in this course are shown without `sudo`. That works when your user is in the `clab_admins` group (`sudo usermod -aG clab_admins $USER`, then log out and back in). Otherwise, prefix `containerlab` commands with `sudo`. Lesson 0 builds namespaces and iptables rules directly, so its commands always need `sudo`.
 
 ### SR Linux Image
 
@@ -47,7 +55,7 @@ docker pull ghcr.io/nokia/srlinux:24.10.1
 
 | | Minimum | Recommended |
 |---|---------|-------------|
-| RAM | 8 GB | 16 GB |
+| RAM | 8 GB (16 GB for lesson 5) | 16 GB |
 | Disk | 20 GB free | 50 GB free |
 | CPU | 4 cores | 8 cores |
 

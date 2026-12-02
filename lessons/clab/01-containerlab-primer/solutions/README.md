@@ -384,7 +384,7 @@ docker exec -it clab-startup-config-lab-node1 sr_cli -c "ping -c 3 10.0.0.2 netw
 
 `show interface brief` only lists admin/oper state and speed -- use `show interface ethernet-1/1 detail` to see the subinterface `Description` and `IPv4 addr`. If the ping reports `Network is unreachable` right after deploy, the node is still bringing the interface up; wait a few seconds and retry.
 
-The startup-config field tells containerlab to apply the CLI commands during container initialization, before SR Linux becomes interactive. This is the foundation for infrastructure-as-code -- all device config is version-controlled in Git, reproducible, and requires zero manual steps. Every lesson from lesson 03 onward uses startup configs for base interface configuration.
+The startup-config field tells containerlab to apply the CLI commands during container initialization, before SR Linux becomes interactive. This is the foundation for infrastructure-as-code -- all device config is version-controlled in Git, reproducible, and requires zero manual steps. Lessons 4 and 5 use startup configs for base interface configuration.
 
 ---
 
