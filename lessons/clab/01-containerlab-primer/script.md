@@ -246,10 +246,10 @@ A:srl1# show interface brief
 > "Here we can see all our interfaces. Notice ethernet-1/1 - that's the interface connected to srl2. It shows as 'up' because the link is established."
 
 ```
-A:srl1# show system information
+A:srl1# show platform chassis
 ```
 
-> "And system information shows hostname, uptime, and resource usage."
+> "And platform chassis shows the hardware type this node is emulating, its MAC address, and when it last booted."
 
 ```
 A:srl1# exit

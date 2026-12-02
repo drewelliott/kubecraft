@@ -248,6 +248,26 @@ Explain the difference between local and remote subnets, and why gateways are ne
 
 ---
 
+## Extreme Challenge 1: IP Scheme Design and Deployment
+
+**Objective:** Design a complete IP addressing plan from a single allocation and deploy it.
+
+**Scenario:** You have been allocated 10.99.0.0/16. Design an addressing scheme for the existing 2-router, 2-host topology using this address space. Use /31 subnets for the router-to-router link and /24 subnets for the host-facing segments. Modify the Ansible host_vars files to use your new scheme, update the topology file's host IP assignments, and redeploy.
+
+**Success criteria:** Every directly connected pair can ping each other on the new addresses (host1 <-> srl1, srl1 <-> srl2 over the /31, srl2 <-> host2). The routing table shows your custom subnets. No overlap between any subnets. (host1 -> host2 still needs routes -- that is Lesson 3.)
+
+---
+
+## Extreme Challenge 2: Duplicate IP Conflict
+
+**Objective:** Diagnose and resolve an IP address conflict between two hosts.
+
+**Scenario:** Reconfigure host2 to use the same address as host1 (10.1.1.2/24). host1 and host2 are on different segments, so before you test, predict: will srl1's ARP entry for 10.1.1.2 flap between the two hosts? Then test it. Use ARP tables on the routers and hosts to determine which host actually receives traffic for 10.1.1.2 and what happens to host2. Fix the conflict by restoring host2's full original configuration.
+
+**Success criteria:** Show with repeated pings and ARP lookups which host owns 10.1.1.2 from srl1's point of view, show what breaks on host2 and why, explain when a duplicate IP *does* cause ARP flapping, and restore host2 so it can ping its gateway (10.1.3.1) with its default route pointing at srl2.
+
+---
+
 ## Cleanup
 
 After completing all exercises:
@@ -276,6 +296,8 @@ pytest tests/ -v
 - [ ] Exercise 4: Diagnosed and fixed admin-disabled interface
 - [ ] Exercise 5: Diagnosed and fixed subnet mismatch
 - [ ] Exercise 6: Diagnosed and fixed missing default route
+- [ ] Extreme Challenge 1: Designed and deployed a custom IP scheme from 10.99.0.0/16
+- [ ] Extreme Challenge 2: Diagnosed and fixed a duplicate IP conflict
 
 ## Next Steps
 

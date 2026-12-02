@@ -192,8 +192,16 @@ class TestLabDeployment:
         time.sleep(2)
         run_command(f"containerlab deploy -t {TOPOLOGY_FILE}", timeout=180)
         time.sleep(5)
-        result = run_command("docker ps --filter 'name=clab-ip-fundamentals' --format '{{.Names}}'")
-        containers = [c for c in result.stdout.strip().split('\n') if c]
+        # Newer containerlab versions add a "<node>-netns" helper container per
+        # SR Linux node, labeled clab-internal-node=true. Count only real nodes.
+        result = run_command(
+            "docker ps --filter 'name=clab-ip-fundamentals' "
+            "--format '{{.Names}} {{.Label \"clab-internal-node\"}}'"
+        )
+        containers = [
+            line.split()[0] for line in result.stdout.strip().split('\n')
+            if line.strip() and not line.endswith('true')
+        ]
         assert len(containers) == 4, f"Expected 4 containers, got: {containers}"
 
 
@@ -227,10 +235,16 @@ class TestConnectivity:
 
     def test_srl1_pings_srl2(self):
         """srl1 should reach srl2 on the transit subnet."""
-        result = run_command(
-            "docker exec clab-ip-fundamentals-srl1 sr_cli -c 'ping -c 2 10.1.2.2 network-instance default'"
-        )
-        assert "2 received" in result.stdout or result.returncode == 0, \
+        # The connected route to 10.1.2.0/24 can take several seconds to
+        # become usable after the commit ("Network is unreachable"), so retry.
+        for _ in range(6):
+            result = run_command(
+                "docker exec clab-ip-fundamentals-srl1 sr_cli -c 'ping -c 2 10.1.2.2 network-instance default'"
+            )
+            if "2 received" in result.stdout:
+                break
+            time.sleep(5)
+        assert "2 received" in result.stdout, \
             f"srl1 -> srl2 ping failed: {result.stdout}"
 
 

@@ -149,9 +149,16 @@ class TestLabDeployment:
         time.sleep(5)  # Wait for containers to stabilize
 
         # Check containers
-        result = run_command("docker ps --filter 'name=clab' --format '{{.Names}}'")
-        containers = result.stdout.strip().split('\n')
-        containers = [c for c in containers if c]  # Remove empty strings
+        # Newer containerlab versions add a "<node>-netns" helper container per
+        # SR Linux node, labeled clab-internal-node=true. Count only real nodes.
+        result = run_command(
+            "docker ps --filter 'name=clab-first-lab' "
+            "--format '{{.Names}} {{.Label \"clab-internal-node\"}}'"
+        )
+        containers = [
+            line.split()[0] for line in result.stdout.strip().split('\n')
+            if line.strip() and not line.endswith('true')
+        ]
 
         assert len(containers) == 2, f"Expected 2 containers, got: {containers}"
 

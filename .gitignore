@@ -1,3 +1,10 @@
 .venv/
 __pycache__/
 *.pyc
+
+# containerlab lab directories and topology backups
+clab-*/
+*.clab.yml.bak
+
+# macOS
+.DS_Store

@@ -208,6 +208,143 @@ Now any traffic not matching 10.1.1.0/24 goes to 10.1.1.1 (srl1). Since srl1 has
 
 ---
 
+## Extreme Challenge 1: IP Scheme Design and Deployment
+
+**Step 1: Design the addressing plan from 10.99.0.0/16.**
+
+Example scheme:
+
+| Segment | Subnet | srl/host IP | Description |
+|---------|--------|-------------|-------------|
+| srl1-srl2 link | 10.99.0.0/31 | srl1=10.99.0.0, srl2=10.99.0.1 | Router-to-router point-to-point |
+| host1 segment | 10.99.1.0/24 | srl1=10.99.1.1, host1=10.99.1.2 | srl1 host-facing |
+| host2 segment | 10.99.2.0/24 | srl2=10.99.2.1, host2=10.99.2.2 | srl2 host-facing |
+
+Using /31 for point-to-point links is standard practice (RFC 3021) -- zero wasted addresses. Using /24 for host segments leaves room for growth.
+
+**Step 2: Update Ansible host_vars.**
+
+Keep each interface on the same physical link as before -- only the addresses change. Check the `links:` section of the topology: srl1's ethernet-1/1 faces host1 and ethernet-1/2 faces srl2; srl2's ethernet-1/1 faces srl1 and ethernet-1/2 faces host2.
+
+`ansible/host_vars/srl1.yml`:
+```yaml
+---
+interfaces:
+  - name: ethernet-1/1
+    ipv4_address: 10.99.1.1/24
+    description: Link to host1
+  - name: ethernet-1/2
+    ipv4_address: 10.99.0.0/31
+    description: Link to srl2
+```
+
+`ansible/host_vars/srl2.yml`:
+```yaml
+---
+interfaces:
+  - name: ethernet-1/1
+    ipv4_address: 10.99.0.1/31
+    description: Link to srl1
+  - name: ethernet-1/2
+    ipv4_address: 10.99.2.1/24
+    description: Link to host2
+```
+
+**Step 3: Update the topology file host IP assignments.**
+
+In `topology/lab.clab.yml`, update the host exec commands (only the addresses change):
+```yaml
+    host1:
+      kind: linux
+      image: alpine:3.20
+      exec:
+        - ip link set eth1 up
+        - ip addr add 10.99.1.2/24 dev eth1
+        - ip route delete default
+        - ip route add default via 10.99.1.1 dev eth1
+
+    host2:
+      kind: linux
+      image: alpine:3.20
+      exec:
+        - ip link set eth1 up
+        - ip addr add 10.99.2.2/24 dev eth1
+        - ip route delete default
+        - ip route add default via 10.99.2.1 dev eth1
+```
+
+**Step 4: Redeploy and verify.**
+
+```bash
+containerlab destroy -t topology/lab.clab.yml --cleanup
+containerlab deploy -t topology/lab.clab.yml
+(cd ansible && ansible-playbook -i inventory.yml playbook.yml)
+docker exec clab-ip-fundamentals-host1 ping -c 3 10.99.1.1
+docker exec clab-ip-fundamentals-host2 ping -c 3 10.99.2.1
+docker exec clab-ip-fundamentals-srl1 sr_cli -c "ping -c 3 10.99.0.1 network-instance default"
+docker exec clab-ip-fundamentals-srl1 sr_cli -c "show network-instance default route-table ipv4-unicast summary"
+```
+
+If a ping straight after the playbook fails (100% loss, or `Network is unreachable` on srl1), wait a few seconds and retry -- the new interface addresses take a moment to become usable after the commit. Until they do, srl1 has no connected route yet, and host1's ARP request for its gateway goes unanswered, so no ICMP is sent at all.
+
+The route table shows 10.99.0.0/31 and 10.99.1.0/24 as `local` routes, and the /31 works even though it has no network or broadcast address (RFC 3021).
+
+**Note:** host1 still cannot ping host2 (10.99.2.2). srl1 has no route to 10.99.2.0/24 and srl2 has no route to 10.99.1.0/24 -- routers only know their directly connected subnets until you add routes. That is exactly what Lesson 3 covers.
+
+---
+
+## Extreme Challenge 2: Duplicate IP Conflict
+
+**Step 1: Create the conflict.**
+
+```bash
+docker exec clab-ip-fundamentals-host2 ip addr del 10.1.3.2/24 dev eth1
+docker exec clab-ip-fundamentals-host2 ip addr add 10.1.1.2/24 dev eth1
+```
+
+Now both host1 and host2 claim to be 10.1.1.2 -- but on different Layer 2 segments. host1 hangs off srl1's ethernet-1/1; host2 hangs off srl2's ethernet-1/2.
+
+**Step 2: Test from srl1 and check its ARP table.**
+
+```bash
+docker exec clab-ip-fundamentals-srl1 sr_cli -c "ping -c 5 10.1.1.2 network-instance default"
+docker exec clab-ip-fundamentals-srl1 sr_cli -c "show arpnd arp-entries"
+docker exec clab-ip-fundamentals-host1 cat /sys/class/net/eth1/address
+```
+
+Run it several times. Every ping succeeds, and the ARP entry for 10.1.1.2 on ethernet-1/1 always shows host1's MAC. Nothing flaps.
+
+Why: ARP requests are broadcasts, and broadcasts never cross a router. When srl1 asks "who has 10.1.1.2?", the request goes out ethernet-1/1 only, and host1 is the only device that hears it. host2's claim to the same address is invisible to srl1.
+
+**Step 3: Look at host2 -- it is the one that broke.**
+
+```bash
+docker exec clab-ip-fundamentals-host2 ip route
+docker exec clab-ip-fundamentals-host2 ping -c 2 -W 2 10.1.1.1
+docker exec clab-ip-fundamentals-host2 ip neigh show dev eth1
+```
+
+- host2's default route is gone. When 10.1.3.2/24 was deleted, 10.1.3.1 stopped being on-link, so the kernel removed the route that used it.
+- host2 now believes 10.1.1.0/24 is local, so it ARPs for 10.1.1.1 on its own wire. The only other device on that wire is srl2 (10.1.3.1), which does not own 10.1.1.1 and never answers. The neighbor entry stays `INCOMPLETE` and the ping fails.
+- From srl2's side, nothing on ethernet-1/2 answers for 10.1.3.2 any more.
+
+host2 is silently isolated, while host1 keeps working normally. Once routing is added (Lesson 3), all traffic to 10.1.1.2 follows the route to 10.1.1.0/24 -- toward host1 -- so host2 would never receive any of it.
+
+**Step 4: Fix by restoring host2's original IP and default route.**
+
+```bash
+docker exec clab-ip-fundamentals-host2 ip addr del 10.1.1.2/24 dev eth1
+docker exec clab-ip-fundamentals-host2 ip addr add 10.1.3.2/24 dev eth1
+docker exec clab-ip-fundamentals-host2 ip route add default via 10.1.3.1 dev eth1
+docker exec clab-ip-fundamentals-host2 ping -c 2 10.1.3.1
+```
+
+Deleting the address in Step 1 also removed the default route, so restoring the address alone is not enough.
+
+**Key lesson:** A duplicate IP only becomes an ARP conflict when both hosts share a Layer 2 segment (broadcast domain). Then both answer the router's ARP request, the last reply wins, and the router's ARP entry flaps between two MAC addresses -- pings become inconsistent, and a MAC that keeps changing for one IP is the diagnostic clue. Across segments, ARP keeps the two apart: each router only ever sees its own host, and the misconfigured host ends up isolated because its address does not match its segment's subnet. The ARP table tells you which case you are in: a flapping MAC means a same-segment duplicate; an `INCOMPLETE` entry for the gateway means the host is on the wrong subnet.
+
+---
+
 ## Key Takeaways
 
 1. **Subnet masks determine locality** -- two devices must be on the same subnet to communicate directly at Layer 2
