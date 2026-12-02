@@ -23,9 +23,9 @@ By the end of this lesson, you will be able to:
 - gNMIc installed (`gnmic version`) -- see the [install guide](https://gnmic.openconfig.net/install/) (`brew install gnmic` on macOS)
 - Minimum 16 GB RAM recommended (10 containers)
 
-## Video Outline
+## Lesson Outline
 
-### 1. Why Spine-Leaf? (2 min)
+### 1. Why Spine-Leaf?
 
 In Lesson 4, we started with hub-and-spoke routing and then Exercise 3 pushed it to a full mesh of 3 routers -- every router peered with every other. Full mesh gives you redundancy, but it doesn't scale. As you add routers the number of links explodes, and managing a full mesh of 20 or 30 devices becomes unworkable.
 
@@ -38,7 +38,7 @@ Clos spine-leaf architecture, based on Charles Clos's 1953 telephone switching p
 | 3-tier (core/dist/access) | Yes -- spanning tree blocks links | Active/standby paths | Complex, wasteful |
 | Clos spine-leaf | No -- all paths active (ECMP) | Any spine can fail | Add spines or leaves independently |
 
-### 2. BGP Design Choices (2 min)
+### 2. BGP Design Choices
 
 With the topology decided, we need a routing protocol. BGP is the standard choice for data center fabrics, but there's a design question: iBGP or eBGP?
 
@@ -50,7 +50,7 @@ RFCs are the primary source of truth for internet protocols -- they're the forma
 
 Why shared spine ASN? AS-path loop prevention. If a leaf advertises a prefix up to spine1, spine1 advertises it to other leaves. Those leaves advertise it back up -- but spine2 sees the leaf's ASN already in the path and rejects it. This prevents routing loops without any additional configuration, and the shared spine ASN means leaves see equal-cost paths through both spines and ECMP kicks in automatically.
 
-### 3. Our Fabric (2 min)
+### 3. Our Fabric
 
 In a Clos fabric, every leaf connects to every spine. There are no leaf-to-leaf or spine-to-spine links. This creates a predictable, non-oversubscribed network where every leaf-to-leaf path crosses exactly one spine.
 
@@ -63,7 +63,7 @@ Key design principles:
 - **No oversubscription between tiers** -- aggregate leaf uplink bandwidth equals spine capacity
 - **ECMP across spines** -- traffic between any two leaves is load-balanced across all available spines
 
-### 4. Deploying the Fabric (2 min)
+### 4. Deploying the Fabric
 
 ```bash
 # Navigate to lesson directory
@@ -75,7 +75,7 @@ containerlab deploy -t topology/lab.clab.yml
 
 Startup configs in `topology/configs/` handle base interface IP addressing. gNMIc then applies BGP configuration from `gnmic/configs/`.
 
-### 5. Live Demo: Configure and Verify (3 min)
+### 5. Walkthrough -- Configure and Verify
 
 ```bash
 # Apply BGP configuration to all 6 routers via gNMIc
@@ -110,7 +110,7 @@ docker exec clab-spine-leaf-bgp-host1 ping -c 3 10.20.3.2  # host1 -> host3
 docker exec clab-spine-leaf-bgp-host1 ping -c 3 10.20.4.2  # host1 -> host4
 ```
 
-### 6. Live Demo: Spine Failure and Recovery (2 min)
+### 6. Walkthrough -- Spine Failure and Recovery
 
 ```bash
 # Disable all spine1 interfaces toward leaves -- traffic redistributes through spine2
@@ -140,9 +140,9 @@ docker exec -it clab-spine-leaf-bgp-spine1 sr_cli
 docker exec -it clab-spine-leaf-bgp-leaf1 sr_cli -c "show network-instance default route-table ipv4-unicast summary"
 ```
 
-### Recap + Teaser (30 sec)
+### Recap and What's Next
 
-Pure L3 gets packets between racks. But what about VMs or containers on the same subnet across racks? EVPN/VXLAN -- coming next.
+Pure L3 gets packets between racks. But what about VMs or containers on the same subnet across racks? EVPN/VXLAN solves that -- a topic for a future lesson.
 
 ## Lab Topology
 
@@ -262,10 +262,9 @@ In production Kubernetes clusters, the physical network underneath is almost alw
 │   └── README.md          # Hands-on exercises
 ├── solutions/
 │   └── README.md          # Exercise solutions
-├── tests/
-│   ├── README.md          # Test documentation
-│   └── test_spine_leaf.py # Automated validation
-└── script.md              # Video script
+└── tests/
+    ├── README.md          # Test documentation
+    └── test_spine_leaf.py # Automated validation
 ```
 
 ## Key Commands Reference
