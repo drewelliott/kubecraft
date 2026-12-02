@@ -521,14 +521,16 @@ sudo iptables -L FORWARD -v -n --line-numbers
 
 **Expected output (relevant lines):**
 ```
-Chain FORWARD (policy DROP)
+Chain FORWARD (policy DROP 3 packets, 252 bytes)
 num   pkts bytes target     prot opt in     out     source               destination
-1        6   504 ACCEPT     all  --  *      *       0.0.0.0/0            0.0.0.0/0   ctstate RELATED,ESTABLISHED
-2        3   252 ACCEPT     all  --  br-red br-blue 0.0.0.0/0            0.0.0.0/0
-3        3   252 ACCEPT     all  --  br-blue br-green 0.0.0.0/0          0.0.0.0/0
+1       10   840 ACCEPT     all  --  *      *       0.0.0.0/0            0.0.0.0/0            ctstate RELATED,ESTABLISHED
+2        1    84 ACCEPT     all  --  br-red br-blue  0.0.0.0/0            0.0.0.0/0
+3        1    84 ACCEPT     all  --  br-blue br-green  0.0.0.0/0            0.0.0.0/0
 ```
 
-The conntrack rule (line 1) shows hits from the return traffic of allowed flows. The DROP policy catches everything else, including green-to-red.
+(Newer iptables versions print `0` instead of `all` in the `prot` column. If Docker is running, its own rules appear below yours.)
+
+Notice that rules 2 and 3 matched only **one** packet each, even though each ping sent three. Only the first packet of a flow is `NEW`; conntrack then records the flow, and every later packet in both directions -- the other two requests and all three replies -- matches the ESTABLISHED rule on line 1 (2 flows x 5 packets = 10). The policy counter shows the three green-to-red packets that nothing allowed.
 
 ### Cleanup
 
@@ -581,8 +583,10 @@ This starts a Python HTTP server listening on port 8080 inside the red namespace
 If `python3` is not available, use netcat instead:
 
 ```bash
-sudo ip netns exec red sh -c 'while true; do echo -e "HTTP/1.1 200 OK\r\n\r\nHello from namespace" | nc -l -p 8080 -q 1; done'
+sudo ip netns exec red sh -c 'while true; do printf "HTTP/1.1 200 OK\r\n\r\nHello from namespace\n" | nc -l -p 8080 -q 1; done'
 ```
+
+Use `printf`, not `echo -e`: on systems where `sh` is `dash` (Debian, Ubuntu), `echo -e` prints a literal `-e` and curl rejects the reply. This loop serves one request per iteration and needs about a second to start listening again, so wait a moment between requests.
 
 ### Step 3: Verify the service works from inside the namespace
 
@@ -623,15 +627,19 @@ sudo iptables -t nat -A OUTPUT -p tcp --dport 9090 -d 127.0.0.1 -j DNAT --to-des
 
 Docker adds both of these rules when you use `-p`.
 
-### Step 6: Add masquerade for return traffic
+### Step 6: Let loopback-sourced traffic leave the host
 
-The namespace needs to know where to send reply packets. With DNAT, the destination gets rewritten, but the source is the host's loopback (127.0.0.1) or external IP. The namespace might not have a route back to those addresses through the bridge. Masquerading on the bridge ensures return traffic flows correctly:
+The OUTPUT DNAT rule rewrites the *destination* of `curl localhost:9090` to 10.0.0.1:8080, but the *source* is still 127.0.0.1. That breaks twice:
+
+1. Linux refuses to route a packet with a loopback (127.0.0.0/8) address out of a real interface -- it treats it as a martian and drops it. `route_localnet` lifts that restriction for one interface.
+2. Even if the packet got through, the namespace would reply to 127.0.0.1 -- which is its *own* loopback -- so the reply would never come back. Masquerading rewrites the source to the bridge IP (10.0.0.254), which the namespace can answer.
 
 ```bash
-sudo iptables -t nat -A POSTROUTING -s 10.0.0.0/24 -o br-study -j MASQUERADE
+sudo sysctl -w net.ipv4.conf.br-study.route_localnet=1
+sudo iptables -t nat -A POSTROUTING -s 127.0.0.1 -o br-study -j MASQUERADE
 ```
 
-If you already have the masquerade rule from Exercise 3 for your outbound interface, you may also need this bridge-specific one for traffic that enters the namespace via the bridge and needs to return the same way.
+Both are required; either one alone leaves `curl localhost:9090` hanging. Traffic arriving from another machine (PREROUTING) does not need either: its source is a real address, and the namespace replies via its default route through 10.0.0.254, where conntrack reverses the DNAT.
 
 ### Step 7: Test from the host
 
@@ -674,7 +682,7 @@ num   pkts bytes target     prot opt in     out     source               destina
 
 Chain POSTROUTING (policy ACCEPT)
 num   pkts bytes target     prot opt in     out     source               destination
-1        1    60 MASQUERADE all  --  *      br-study 10.0.0.0/24         0.0.0.0/0
+1        1    60 MASQUERADE all  --  *      br-study 127.0.0.1           0.0.0.0/0
 ```
 
 Compare this with Docker's NAT rules (`sudo iptables -t nat -L -v -n`) -- you will see Docker creates nearly identical DNAT entries in PREROUTING and OUTPUT for every `-p` mapping.
@@ -687,7 +695,7 @@ When you run `docker run -p 9090:8080 myimage`, Docker:
 2. Creates a veth pair connecting the namespace to `docker0`.
 3. Assigns an IP to the container (e.g., 172.17.0.2).
 4. Adds a DNAT rule in PREROUTING: `-p tcp --dport 9090 -j DNAT --to-destination 172.17.0.2:8080`.
-5. Adds a DNAT rule in OUTPUT for localhost access.
+5. Handles `localhost` access. By default Docker runs a small userland proxy (`docker-proxy`) that listens on the host port and relays connections, which avoids the loopback problem entirely. With the userland proxy disabled, Docker uses an OUTPUT DNAT rule and, like Step 6, enables `route_localnet` on the bridge and masquerades loopback-sourced traffic.
 6. Adds MASQUERADE and FORWARD rules as needed.
 
 You just did all of this manually. There is no magic -- it is bridges, veth pairs, and iptables NAT rules all the way down.
@@ -699,7 +707,8 @@ Stop the Python HTTP server (Ctrl+C in the terminal where it is running), then r
 ```bash
 sudo iptables -t nat -D PREROUTING -p tcp --dport 9090 -j DNAT --to-destination 10.0.0.1:8080
 sudo iptables -t nat -D OUTPUT -p tcp --dport 9090 -d 127.0.0.1 -j DNAT --to-destination 10.0.0.1:8080
-sudo iptables -t nat -D POSTROUTING -s 10.0.0.0/24 -o br-study -j MASQUERADE
+sudo iptables -t nat -D POSTROUTING -s 127.0.0.1 -o br-study -j MASQUERADE
+sudo sysctl -w net.ipv4.conf.br-study.route_localnet=0
 ```
 
 If you are done with all exercises, also clean up the namespaces and bridge from Exercise 2.

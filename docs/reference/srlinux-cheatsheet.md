@@ -44,11 +44,11 @@ A:node1# exit
 # Version and system info
 show version
 
-# System uptime and resources
-show system information
+# Chassis type, MAC, and last boot time
+show platform chassis
 
 # Hostname
-show system name
+info from state /system name host-name
 ```
 
 ### Interface Commands
@@ -60,8 +60,8 @@ show interface brief
 # Specific interface
 show interface ethernet-1/1
 
-# Interface statistics
-show interface ethernet-1/1 statistics
+# Interface statistics (counters are in the detail view)
+show interface ethernet-1/1 detail
 
 # Interface with detail
 show interface ethernet-1/1 detail
@@ -73,11 +73,11 @@ show interface ethernet-1/1 detail
 # Routing table
 show network-instance default route-table ipv4-unicast summary
 
-# All routes with detail
-show network-instance default route-table ipv4-unicast route *
+# All routes
+show network-instance default route-table ipv4-unicast summary
 
-# Specific route
-show network-instance default route-table ipv4-unicast route 10.0.0.0/24
+# Specific prefix
+show network-instance default route-table ipv4-unicast prefix 10.0.0.0/24
 
 # BGP summary (if configured)
 show network-instance default protocols bgp summary
@@ -90,7 +90,7 @@ show network-instance default protocols bgp summary
 show arpnd arp-entries
 
 # All neighbors
-show arpnd neighbor
+show arpnd neighbors
 ```
 
 ## Configuration Commands
@@ -146,7 +146,7 @@ set network-instance default static-routes route 192.168.1.0/24 next-hop-group n
 set network-instance default next-hop-groups group nhg1 nexthop 1 ip-address 10.0.0.2
 
 # Verify
-show network-instance default route-table ipv4-unicast route 192.168.1.0/24
+show network-instance default route-table ipv4-unicast prefix 192.168.1.0/24
 ```
 
 ## Operational Commands
@@ -203,7 +203,7 @@ show interface brief | as table
 show interface brief
 
 # Any errors?
-show interface ethernet-1/1 statistics
+show interface ethernet-1/1 detail
 
 # Physical link?
 show interface ethernet-1/1 detail
@@ -215,8 +215,8 @@ show interface ethernet-1/1 detail
 # Can we reach it?
 ping 10.0.0.2 network-instance default
 
-# What route would we use?
-show network-instance default route-table ipv4-unicast route 10.0.0.0/24
+# What route would we use? (longest-prefix match for an address)
+show network-instance default route-table ipv4-unicast route 10.0.0.1
 
 # Is the route in the table?
 show network-instance default route-table ipv4-unicast summary

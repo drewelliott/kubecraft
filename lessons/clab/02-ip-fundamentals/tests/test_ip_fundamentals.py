@@ -235,10 +235,16 @@ class TestConnectivity:
 
     def test_srl1_pings_srl2(self):
         """srl1 should reach srl2 on the transit subnet."""
-        result = run_command(
-            "docker exec clab-ip-fundamentals-srl1 sr_cli -c 'ping -c 2 10.1.2.2 network-instance default'"
-        )
-        assert "2 received" in result.stdout or result.returncode == 0, \
+        # The connected route to 10.1.2.0/24 can take several seconds to
+        # become usable after the commit ("Network is unreachable"), so retry.
+        for _ in range(6):
+            result = run_command(
+                "docker exec clab-ip-fundamentals-srl1 sr_cli -c 'ping -c 2 10.1.2.2 network-instance default'"
+            )
+            if "2 received" in result.stdout:
+                break
+            time.sleep(5)
+        assert "2 received" in result.stdout, \
             f"srl1 -> srl2 ping failed: {result.stdout}"
 
 

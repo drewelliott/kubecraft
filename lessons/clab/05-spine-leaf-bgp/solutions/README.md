@@ -409,7 +409,7 @@ traceroute to 10.20.4.2 (10.20.4.2), 30 hops max, 60 byte packets
  4  *  *  *
 ```
 
-Traffic reaches leaf1 at hop 3, then disappears into the blackhole. leaf1 has a static route for 10.20.4.0/25 with a blackhole next-hop-group, so the packet is silently dropped.
+Traffic reaches leaf1 at hop 3, then disappears into the blackhole. (Hops 2 and 3 may show 10.10.2.x instead of 10.10.1.x -- ECMP sends the flow through either spine.) leaf1 has a static route for 10.20.4.0/25 with a blackhole next-hop-group, so the packet is silently dropped.
 
 **Why longest-prefix-match causes this:** When the router looks up destination 10.20.4.2, it finds two matching prefixes:
 

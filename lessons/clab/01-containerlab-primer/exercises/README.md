@@ -31,7 +31,7 @@ cd lessons/clab/01-containerlab-primer
    ```
    show version
    show interface brief
-   show system information
+   show platform chassis
    ```
 
 5. Exit and connect to `srl2`, verify it's also running:
@@ -317,7 +317,7 @@ docker exec -it clab-broken-lab-srl1 sr_cli -c "show interface brief"
 
 **Scenario:** Create a 2-node topology where each SR Linux node boots with a startup config that pre-configures: interface IPs, interface descriptions, and a custom system hostname. Use the `startup-config` field in the topology YAML to reference your config files. When the lab deploys, the interfaces should already have IPs assigned -- no manual CLI or gNMIc needed post-deploy.
 
-**Success criteria:** Deploy the lab and immediately (with zero post-deploy steps) verify that `show interface brief` shows configured IPs and descriptions, and `show system information` shows your custom hostnames. Ping between nodes using the IPs you assigned in the startup configs.
+**Success criteria:** Deploy the lab and immediately (with zero post-deploy steps) verify that `show interface ethernet-1/1 detail` shows the configured IP and description, and `show version` shows your custom hostname on each node. Ping between nodes using the IPs you assigned in the startup configs.
 
 ---
 

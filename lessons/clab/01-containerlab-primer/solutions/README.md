@@ -371,15 +371,18 @@ topology:
 ```bash
 containerlab deploy -t exercises/startup-config-lab.clab.yml
 
-# Verify hostname
-docker exec -it clab-startup-config-lab-node1 sr_cli -c "show system information"
+# Verify hostnames (the "Hostname" line)
+docker exec -it clab-startup-config-lab-node1 sr_cli -c "show version"
+docker exec -it clab-startup-config-lab-node2 sr_cli -c "show version"
 
-# Verify interfaces have IPs and descriptions already applied
-docker exec -it clab-startup-config-lab-node1 sr_cli -c "show interface ethernet-1/1"
+# Verify the interface has its IP and description already applied
+docker exec -it clab-startup-config-lab-node1 sr_cli -c "show interface ethernet-1/1 detail"
 
 # Ping between nodes using pre-configured IPs
-docker exec -it clab-startup-config-lab-node1 sr_cli -c "ping 10.0.0.2 network-instance default"
+docker exec -it clab-startup-config-lab-node1 sr_cli -c "ping -c 3 10.0.0.2 network-instance default"
 ```
+
+`show interface brief` only lists admin/oper state and speed -- use `show interface ethernet-1/1 detail` to see the subinterface `Description` and `IPv4 addr`. If the ping reports `Network is unreachable` right after deploy, the node is still bringing the interface up; wait a few seconds and retry.
 
 The startup-config field tells containerlab to apply the CLI commands during container initialization, before SR Linux becomes interactive. This is the foundation for infrastructure-as-code -- all device config is version-controlled in Git, reproducible, and requires zero manual steps. Every lesson from lesson 03 onward uses startup configs for base interface configuration.
 
