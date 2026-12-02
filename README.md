@@ -24,7 +24,7 @@ Lesson 1   Containerlab Primer            Topology files, deploy/destroy, SR Lin
 Lesson 2   IP Fundamentals                Addressing, subnets, Ansible + Jinja2 automation
 Lesson 3   Routing Basics                 Static routes, routing tables, break/fix labs
 Lesson 4   Dynamic Routing with BGP       eBGP, path selection, convergence, gNMIc
-Lesson 5   Spine-Leaf Networking          CLOS fabric, ECMP, fabric resilience
+Lesson 5   Spine-Leaf Networking          Clos fabric, ECMP, fabric resilience
 ```
 
 Each lesson introduces automation tools alongside networking concepts -- Git, Ansible, Jinja2, gNMIc -- so you build DevOps muscle memory, not just networking knowledge.
@@ -45,6 +45,8 @@ cd kubecraft
 - **Docker** -- running and accessible
 - **containerlab** -- [install guide](https://containerlab.dev/install/)
 - **uv** -- [install guide](https://docs.astral.sh/uv/getting-started/installation/)
+- **Ansible** (lessons 2-3) -- [install guide](https://docs.ansible.com/ansible/latest/installation_guide/intro_installation.html)
+- **gNMIc** (lessons 4-5) -- [install guide](https://gnmic.openconfig.net/install/)
 - **SR Linux image** -- `docker pull ghcr.io/nokia/srlinux:24.10.1`
 
 > See the [Getting Started guide](docs/getting-started.md) for full prerequisites and setup.
@@ -55,7 +57,7 @@ cd kubecraft
 cd lessons/clab/00-docker-networking
 ```
 
-Each lesson has a README with objectives, exercises, solutions, and automated tests. Work through them in order.
+Each lesson has a README with objectives, exercises (ending with two optional extreme challenges), solutions, and automated tests. Work through them in order.
 
 ## Reference
 
@@ -74,7 +76,7 @@ Each lesson follows the same pattern:
 1. **Read** the lesson README for concepts and objectives
 2. **Deploy** the lab with `containerlab deploy`
 3. **Complete** the exercises (including break/fix troubleshooting)
-4. **Validate** your work with `pytest tests/ -v`
+4. **Validate** your work with `uv run --project ../../.. --group test pytest tests/ -v`
 5. **Destroy** the lab and commit your answers
 
 Solutions are provided. Tests are provided. The only way to fail is to not try.

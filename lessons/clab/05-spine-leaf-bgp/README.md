@@ -20,7 +20,7 @@ By the end of this lesson, you will be able to:
 - Completed Lesson 2: IP Fundamentals
 - Completed Lesson 3: Routing Basics & Static Routes
 - Completed Lesson 4: Dynamic Routing with BGP
-- gNMIc installed (`gnmic version`) -- install with `brew install gnmic`
+- gNMIc installed (`gnmic version`) -- see the [install guide](https://gnmic.openconfig.net/install/) (`brew install gnmic` on macOS)
 - Minimum 16 GB RAM recommended (10 containers)
 
 ## Video Outline
