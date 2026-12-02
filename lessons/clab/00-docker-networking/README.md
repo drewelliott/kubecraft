@@ -19,22 +19,22 @@ By the end of this lesson, you will be able to:
 - Linux command line familiarity
 - Root/sudo access (required for namespace lab)
 
-## Video Outline
+## Lesson Outline
 
-### 1. Opening -- What Happens When You Run `docker run`? (1 min)
+### 1. What Happens When You Run `docker run`?
 
 - Containers are not magic -- they use standard Linux kernel features
 - Every container gets its own network namespace
 - Docker creates veth pairs and a bridge to connect them
 
-### 2. Whiteboard -- The Architecture (2 min)
+### 2. The Architecture
 
-Draw in Excalidraw:
+The pieces:
 - Host network namespace with `docker0` bridge
 - Container namespaces connected via veth pairs
 - Each veth pair: one end in the container, one end on the bridge
 
-### 3. Docker Demo -- Inspect the Plumbing (4 min)
+### 3. Inspect the Plumbing Docker Creates
 
 ```bash
 # Run two containers and inspect the components
@@ -54,7 +54,7 @@ docker exec c1 ip route
 docker network inspect bridge
 ```
 
-### 4. Manual Namespace Lab -- Build It from Scratch (5 min)
+### 4. Manual Namespace Lab -- Build It from Scratch
 
 ```bash
 # Create namespaces, a bridge, and veth pairs
@@ -62,10 +62,10 @@ docker network inspect bridge
 ip netns add red
 ip netns add blue
 ip link add br-study type bridge
-# ... (full commands in script.md)
+# ... (full step-by-step commands in exercises/README.md, Exercise 2)
 ```
 
-### 5. NAT/Masquerade -- Internet Access (2 min)
+### 5. NAT/Masquerade -- Internet Access
 
 ```bash
 # Enable forwarding and add masquerade rule
@@ -73,12 +73,12 @@ sysctl -w net.ipv4.ip_forward=1
 iptables -t nat -A POSTROUTING -s 10.0.0.0/24 -o <host-iface> -j MASQUERADE
 ```
 
-### 6. Brief Note -- Docker Compose Creates Its Own Bridges (1 min)
+### 6. Docker Compose Creates Its Own Bridges
 
 - Each Compose project gets a dedicated bridge network
 - Bonus exercise covers this
 
-### 7. Closing -- Bridge to Containerlab (1 min)
+### 7. From Here to Containerlab
 
 - Containerlab uses these same Linux primitives
 - Next lesson: deploy real network operating systems

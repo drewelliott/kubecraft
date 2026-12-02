@@ -21,9 +21,9 @@ By the end of this lesson, you will be able to:
 - Completed Lesson 3: Routing Basics & Static Routes
 - gNMIc installed (`gnmic version`) -- see the [install guide](https://gnmic.openconfig.net/install/) (`brew install gnmic` on macOS)
 
-## Video Outline
+## Lesson Outline
 
-### 1. Why Dynamic Routing? (2 min)
+### 1. Why Dynamic Routing?
 
 In Lesson 3, we configured static routes on every router by hand. That works for three routers, but it doesn't scale. Add a fourth router and you're updating routes on every existing device. Remove a link and traffic blackholes until someone notices and fixes the config.
 
@@ -34,7 +34,7 @@ Dynamic routing protocols solve this by having routers exchange route informatio
 | Static routes | No -- O(n^2) manual entries | No -- blackholes until fixed | Low |
 | Dynamic routing (BGP) | Yes -- routers learn automatically | Yes -- converges in seconds | Medium |
 
-### 2. BGP Fundamentals (3 min)
+### 2. BGP Fundamentals
 
 BGP (Border Gateway Protocol) is the routing protocol that runs the internet. In data centers, it's also the protocol of choice for leaf-spine fabrics and Kubernetes networking.
 
@@ -82,7 +82,7 @@ In Exercise 2, when srl2 receives 10.1.5.0/24 from both srl1 (AS path: [65001, 6
 
 You can see these attributes in the output of `show network-instance default protocols bgp routes ipv4 prefix <prefix> detail`. The `MED is -, No LocalPref` line means those attributes are at their defaults and not influencing the decision.
 
-### 3. Introducing gNMIc (2 min)
+### 3. Introducing gNMIc
 
 In Lessons 2-3, we used Ansible with JSON-RPC to configure routers. gNMIc takes a different approach: it speaks gNMI (gRPC Network Management Interface), a model-driven protocol based on YANG data models.
 
@@ -102,7 +102,7 @@ In Lessons 2-3, we used Ansible with JSON-RPC to configure routers. gNMIc takes 
 
 gNMIc uses `set --request-file` to push JSON payloads targeting these paths. The payloads in `gnmic/configs/` contain the exact BGP configuration for each router.
 
-### 4. Live Demo -- Static to Dynamic (3 min)
+### 4. Walkthrough -- Static to Dynamic
 
 ```bash
 # Navigate to lesson directory
@@ -131,7 +131,7 @@ docker exec clab-dynamic-routing-bgp-host1 ping -c 3 10.1.5.2  # host1 -> host3
 docker exec clab-dynamic-routing-bgp-host2 ping -c 3 10.1.5.2  # host2 -> host3
 ```
 
-### 5. Live Demo -- New Link and Path Selection (2 min)
+### 5. Walkthrough -- New Link and Path Selection
 
 Traffic between host2 and host3 currently takes the long path through the hub (srl2 -> srl1 -> srl3). The srl2-srl3 link is physically wired but unconfigured.
 
@@ -155,7 +155,7 @@ docker exec clab-dynamic-routing-bgp-host2 traceroute 10.1.5.2
 
 BGP prefers the shorter AS path (1 AS hop via srl3 directly vs. 2 AS hops via srl1 then srl3). This is automatic -- no manual route changes needed.
 
-### 6. Recap + Teaser (30 sec)
+### 6. Recap and What's Next
 
 BGP replaced all our static routes and automatically adapted when we added a new link. Next lesson: scale to a 2-spine 4-leaf data center fabric.
 
@@ -233,10 +233,9 @@ If you run Kubernetes with Calico CNI, every node is a BGP speaker advertising i
 │   └── README.md          # Hands-on exercises
 ├── solutions/
 │   └── README.md          # Exercise solutions
-├── tests/
-│   ├── README.md          # Test documentation
-│   └── test_dynamic_routing.py  # Automated validation
-└── script.md              # Video script
+└── tests/
+    ├── README.md          # Test documentation
+    └── test_dynamic_routing.py  # Automated validation
 ```
 
 ## Key Commands Reference
