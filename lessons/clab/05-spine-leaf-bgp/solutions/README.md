@@ -330,9 +330,42 @@ After BGP converges (a few seconds), the routing table returns to 2 ECMP next-ho
 
 ---
 
-## Exercise 4 (Challenge): Break/Fix -- Route Leak
+## Extreme Challenge 1: Route Hijack via Longest-Prefix-Match
 
-**Step 1: After injecting the rogue /25 prefix on leaf1, check leaf2's routing table.**
+**Step 0: Inject the rogue /25 on leaf1.**
+
+```bash
+docker exec -it clab-spine-leaf-bgp-leaf1 sr_cli
+```
+
+Inside SR Linux:
+```
+enter candidate
+set / network-instance default next-hop-groups group nhg-blackhole admin-state enable
+set / network-instance default next-hop-groups group nhg-blackhole blackhole
+set / network-instance default static-routes route 10.20.4.0/25 admin-state enable
+set / network-instance default static-routes route 10.20.4.0/25 next-hop-group nhg-blackhole
+set / routing-policy prefix-set hijack prefix 10.20.4.0/25 mask-length-range exact
+set / routing-policy policy export-hijack statement 10 match prefix-set hijack
+set / routing-policy policy export-hijack statement 10 action policy-result accept
+set / routing-policy policy export-hijack default-action policy-result next-policy
+set / network-instance default protocols bgp group spines export-policy [export-hijack export-connected export-bgp]
+commit now
+exit
+```
+
+What each piece does:
+
+- **Blackhole next-hop-group.** `blackhole` makes the static route active with nowhere to forward, so leaf1 silently drops matching packets (`generate-icmp false` is the default). Do not point the group at a made-up IP such as 192.0.2.1: that address can't be resolved, so the static route stays inactive and is never advertised.
+- **Static route for 10.20.4.0/25.** This is the more-specific prefix covering host4's address (10.20.4.2).
+- **`export-hijack` policy.** It accepts only the rogue /25, then hands every other route to the existing `export-connected` and `export-bgp` policies via `default-action next-policy`. leaf1 keeps advertising its legitimate 10.20.1.0/24 exactly as before, and no /31 fabric links leak into BGP.
+
+Verify the static route is active before continuing:
+```bash
+docker exec clab-spine-leaf-bgp-leaf1 sr_cli -c "show network-instance default route-table ipv4-unicast prefix 10.20.4.0/25"
+```
+
+**Step 1: Check leaf2's routing table.**
 
 ```
 A:leaf2# show network-instance default route-table ipv4-unicast summary
@@ -376,7 +409,7 @@ traceroute to 10.20.4.2 (10.20.4.2), 30 hops max, 60 byte packets
  4  *  *  *
 ```
 
-Traffic reaches leaf1 at hop 3, then disappears into the blackhole. leaf1 has a static route for 10.20.4.0/25 pointing at 192.0.2.1 (a nonexistent address), so the packet is dropped.
+Traffic reaches leaf1 at hop 3, then disappears into the blackhole. (Hops 2 and 3 may show 10.10.2.x instead of 10.10.1.x -- ECMP sends the flow through either spine.) leaf1 has a static route for 10.20.4.0/25 with a blackhole next-hop-group, so the packet is silently dropped.
 
 **Why longest-prefix-match causes this:** When the router looks up destination 10.20.4.2, it finds two matching prefixes:
 
@@ -427,6 +460,102 @@ After removing the rogue prefix-set, export policy, static route, and blackhole 
 
 ---
 
+## Extreme Challenge 2: Graceful Spine Maintenance
+
+**The trap: LOCAL_PREF does not work here.** The obvious idea is to set a low LOCAL_PREF on spine1's advertisements, but LOCAL_PREF is only carried inside a single AS. It is stripped when a route crosses an eBGP session, and every spine-leaf session in this fabric is eBGP (RFC 7938). If you set it in spine1's export policy, the leaves receive the routes with `No LocalPref` and keep ECMP across both spines. Traffic still flows through spine1 when you shut it down.
+
+You need an attribute that crosses AS boundaries. The simplest is **AS-path length**: spine1 prepends extra copies of its ASN (65000), so its paths look longer than spine2's and every leaf picks spine2 alone.
+
+**Step 1: Start continuous pings in separate terminals and leave them running for the whole procedure.**
+
+```bash
+docker exec clab-spine-leaf-bgp-host1 ping -i 0.2 10.20.4.2
+docker exec clab-spine-leaf-bgp-host2 ping -i 0.2 10.20.3.2
+```
+
+**Step 2: On spine1, create a drain policy and put it at the front of the export chain.**
+
+```bash
+docker exec -it clab-spine-leaf-bgp-spine1 sr_cli
+```
+
+Inside SR Linux:
+```
+enter candidate
+set / routing-policy policy drain statement 10 action bgp as-path prepend as-number 65000 repeat-n 3
+set / routing-policy policy drain statement 10 action policy-result next-policy
+set / network-instance default protocols bgp group leaves export-policy [drain export-connected export-bgp]
+commit now
+```
+
+The statement has no `match`, so it applies to every route. `policy-result next-policy` passes each prepended route on to `export-connected` and `export-bgp`, so spine1 advertises exactly the same routes as before, just with a longer AS path.
+
+**Step 3: Confirm every leaf has moved off spine1 BEFORE touching any interface.**
+
+```bash
+docker exec clab-spine-leaf-bgp-leaf1 sr_cli -c "show network-instance default protocols bgp routes ipv4 prefix 10.20.4.0/24"
+docker exec clab-spine-leaf-bgp-leaf1 sr_cli -c "show network-instance default route-table ipv4-unicast prefix 10.20.4.0/24"
+```
+
+The path via spine1 (neighbor 10.10.1.0) now shows AS path `65000 65000 65000 65000 65004`, versus `65000 65004` via spine2. The route table shows a single next-hop, 10.10.2.0 (spine2). Check the other leaves the same way.
+
+**Step 4: Take spine1's interfaces down.** No traffic is using them anymore.
+
+```
+set / interface ethernet-1/1 admin-state disable
+set / interface ethernet-1/2 admin-state disable
+set / interface ethernet-1/3 admin-state disable
+set / interface ethernet-1/4 admin-state disable
+commit now
+```
+
+**Step 5: Perform maintenance...**
+
+**Step 6: Bring spine1 back, still drained.**
+
+```
+set / interface ethernet-1/1 admin-state enable
+set / interface ethernet-1/2 admin-state enable
+set / interface ethernet-1/3 admin-state enable
+set / interface ethernet-1/4 admin-state enable
+commit now
+```
+
+Wait until all 4 of spine1's BGP sessions are `established` (this can take 30+ seconds):
+
+```bash
+docker exec clab-spine-leaf-bgp-spine1 sr_cli -c "show network-instance default protocols bgp neighbor"
+```
+
+Don't remove the drain in the same commit as the interface re-enable. Undrain only after spine1 has full sessions and routes, so it never attracts traffic it can't yet forward.
+
+**Step 7: Remove the drain.**
+
+```
+set / network-instance default protocols bgp group leaves export-policy [export-connected export-bgp]
+delete / routing-policy policy drain
+commit now
+```
+
+**Step 8: Verify ECMP returns to 2 paths per destination, and stop the pings.**
+
+```bash
+docker exec clab-spine-leaf-bgp-leaf1 sr_cli -c "show network-instance default route-table ipv4-unicast prefix 10.20.4.0/24"
+```
+
+Both next-hops (10.10.1.0 and 10.10.2.0) are back. Press Ctrl+C on each ping and check the summary line. It should read `0% packet loss`, for example:
+
+```
+--- 10.20.4.2 ping statistics ---
+369 packets transmitted, 369 received, 0% packet loss
+```
+
+**Alternative approach: RFC 8326 GRACEFUL_SHUTDOWN community.** Instead of prepending, spine1 can tag its advertisements with the well-known community `graceful-shutdown` (65535:0). Communities do cross eBGP, but they have no effect on their own: each *receiving* router (every leaf) needs an import policy that matches the community and lowers LOCAL_PREF locally. That is more configuration in this lab, but it is the standards-based approach in fabrics where every router is pre-configured to honor it.
+
+**Key insight:** Planned maintenance should never cause packet loss. The pattern is always: drain traffic first, THEN take the device offline, and bring it back fully before returning traffic to it. This applies to routers, load balancers, Kubernetes nodes (`kubectl drain`), and any stateful network device. Also pick a mechanism that actually reaches the routers making the forwarding decision: LOCAL_PREF set on the far side of an eBGP session never arrives.
+
+---
+
 ## Key Takeaways
 
 1. **Clos spine-leaf architecture eliminates the hub bottleneck** -- every leaf connects to every spine, creating multiple equal-cost paths and removing single points of failure at the spine tier
@@ -436,3 +565,4 @@ After removing the rogue prefix-set, export policy, static route, and blackhole 
 5. **RFC 7938 eBGP is the data center standard** -- spines share a single ASN, each leaf gets its own, and every spine-leaf link is eBGP
 6. **Path symmetry is a Clos property** -- every host pair is exactly 4 hops apart (host-leaf-spine-leaf-host), regardless of which leaves they connect to; this predictable latency simplifies application design
 7. **Longest-prefix-match can be weaponized** -- a more-specific prefix hijacks traffic from a less-specific one, which is why production fabrics need strict route filtering and prefix validation
+8. **Graceful maintenance means draining before disabling** -- shift traffic away from a device with BGP before taking it offline. Across eBGP that means AS-path prepending (or a GRACEFUL_SHUTDOWN community the receivers act on), because LOCAL_PREF never crosses an eBGP session
