@@ -403,19 +403,21 @@ exit
 **Step 2: Observe the loop with traceroute.**
 
 ```bash
-docker exec clab-routing-basics-host1 traceroute -n -w 2 192.168.99.1
+docker exec clab-routing-basics-host1 traceroute -n -q 1 -z 1000 -w 2 -m 12 192.168.99.1
 ```
 
 Output shows the same two IPs alternating:
 ```
- 1  10.1.1.1     (srl1)
- 2  10.1.2.2     (srl2)
- 3  10.1.2.1     (srl1)
- 4  10.1.2.2     (srl2)
- 5  10.1.2.1     (srl1)
+ 1  10.1.1.1  0.973 ms     (srl1)
+ 2  10.1.2.2  0.768 ms     (srl2)
+ 3  10.1.2.1  0.582 ms     (srl1)
+ 4  10.1.2.2  0.509 ms     (srl2)
+ 5  10.1.2.1  1.625 ms     (srl1)
  ...
-30  *  *  *
+12  10.1.2.2  1.924 ms     (srl2)
 ```
+
+The flags send one probe per hop (`-q 1`), wait 1 second between probes (`-z 1000`), and stop after 12 hops (`-m 12`). With a plain `traceroute -n 192.168.99.1`, three probes per hop arrive back-to-back, and many hops show `* * *` because SR Linux **rate-limits the ICMP Time Exceeded messages it generates**. That is a production safety feature: a loop like this one would otherwise make the routers flood the network with ICMP. Pacing the probes keeps each router under its limit so every hop answers.
 
 Each hop decrements TTL by 1. When TTL reaches 0, the router drops the packet and sends ICMP Time Exceeded back to the source. Without TTL, the packet would loop forever, consuming bandwidth and router CPU on every pass.
 
@@ -503,14 +505,31 @@ Add to `ansible/host_vars/srl1.yml`:
     description: host4 subnet via srl4
 ```
 
-Also add to srl2 and srl3's static routes so they can reach host4 through srl1:
+Also add to srl2 and srl3's static routes so they can reach host4 through srl1. The next hop is srl1's address on each spoke's own link:
+
+`ansible/host_vars/srl2.yml` (srl1 is 10.1.2.1 on the srl1-srl2 link):
 ```yaml
   - prefix: 10.1.7.0/24
-    next_hop: <srl1-link-ip>
+    next_hop: 10.1.2.1
+    description: host4 subnet via srl1
+```
+
+`ansible/host_vars/srl3.yml` (srl1 is 10.1.3.1 on the srl1-srl3 link):
+```yaml
+  - prefix: 10.1.7.0/24
+    next_hop: 10.1.3.1
     description: host4 subnet via srl1
 ```
 
 **Step 4: Add srl4 to the Ansible inventory and redeploy.**
+
+In `ansible/inventory.yml`, add srl4 under `routers` with the mgmt IP from the topology file:
+```yaml
+        srl4:
+          ansible_host: 172.20.20.14
+```
+
+Then redeploy and push the configuration:
 
 ```bash
 containerlab destroy -t topology/lab.clab.yml --cleanup

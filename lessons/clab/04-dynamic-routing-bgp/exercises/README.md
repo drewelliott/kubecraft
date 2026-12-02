@@ -400,7 +400,7 @@ docker exec clab-dynamic-routing-bgp-host1 ping -c 3 10.1.5.2
 
 **Objective:** Use BGP import policy to selectively reject specific prefixes while accepting all others.
 
-**Scenario:** On srl1, configure an import policy that rejects host2's subnet (10.1.4.0/24) from srl2 while continuing to accept all other routes. srl1 should still learn host3's subnet from srl3 normally.
+**Scenario:** On srl1, configure an import policy that rejects host2's subnet (10.1.4.0/24) while continuing to accept all other routes. srl1 should still learn host3's subnet from srl3 normally. srl1 must end up with no route to 10.1.4.0/24 at all, even if you have completed exercise 2 and there is more than one way for srl1 to learn it.
 
 **Success criteria:** srl1's routing table has no BGP route for 10.1.4.0/24, but host3's subnet still appears as a BGP route. Pings from host1 to host2 fail (no return path via BGP), but pings from host1 to host3 succeed. After verifying, remove the filter and restore full connectivity.
 

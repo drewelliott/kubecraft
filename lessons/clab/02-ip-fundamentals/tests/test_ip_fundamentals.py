@@ -192,8 +192,16 @@ class TestLabDeployment:
         time.sleep(2)
         run_command(f"containerlab deploy -t {TOPOLOGY_FILE}", timeout=180)
         time.sleep(5)
-        result = run_command("docker ps --filter 'name=clab-ip-fundamentals' --format '{{.Names}}'")
-        containers = [c for c in result.stdout.strip().split('\n') if c]
+        # Newer containerlab versions add a "<node>-netns" helper container per
+        # SR Linux node, labeled clab-internal-node=true. Count only real nodes.
+        result = run_command(
+            "docker ps --filter 'name=clab-ip-fundamentals' "
+            "--format '{{.Names}} {{.Label \"clab-internal-node\"}}'"
+        )
+        containers = [
+            line.split()[0] for line in result.stdout.strip().split('\n')
+            if line.strip() and not line.endswith('true')
+        ]
         assert len(containers) == 4, f"Expected 4 containers, got: {containers}"
 
 

@@ -180,10 +180,16 @@ class TestLabDeployment:
         run_command(f"containerlab deploy -t {TOPOLOGY_FILE}", timeout=180)
         time.sleep(10)
 
+        # Newer containerlab versions add a "<node>-netns" helper container per
+        # SR Linux node, labeled clab-internal-node=true. Count only real nodes.
         result = run_command(
-            f"docker ps --filter 'name=clab-{LAB_NAME}' --format '{{{{.Names}}}}'"
+            f"docker ps --filter 'name=clab-{LAB_NAME}' "
+            f"--format '{{{{.Names}}}} {{{{.Label \"clab-internal-node\"}}}}'"
         )
-        containers = [c for c in result.stdout.strip().split("\n") if c]
+        containers = [
+            line.split()[0] for line in result.stdout.strip().split("\n")
+            if line.strip() and not line.endswith("true")
+        ]
         assert len(containers) == 6, f"Expected 6 containers, got: {containers}"
 
 

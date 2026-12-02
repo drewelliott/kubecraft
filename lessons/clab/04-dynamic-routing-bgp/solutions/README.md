@@ -631,14 +631,16 @@ The direct path from srl2 to srl3 has AS path [65003] (1 AS hop). The indirect p
 ```
 docker exec -it clab-dynamic-routing-bgp-srl3 sr_cli
 enter candidate
-set / routing-policy policy as-prepend statement 10 action bgp as-path prepend as-number [65003 65003 65003]
-set / routing-policy policy as-prepend statement 10 action policy-result accept
-set / network-instance default protocols bgp neighbor 10.1.6.1 export-policy [as-prepend]
+set / routing-policy policy as-prepend statement 10 action bgp as-path prepend as-number 65003 repeat-n 3
+set / routing-policy policy as-prepend statement 10 action policy-result next-policy
+set / network-instance default protocols bgp neighbor 10.1.6.1 export-policy [as-prepend export-connected export-bgp]
 commit now
 exit
 ```
 
-This makes srl3's advertisements to srl2 carry AS path [65003, 65003, 65003, 65003] (4 AS hops). The path through srl1 still has [65001, 65003] (2 AS hops), so srl2 now prefers the indirect path.
+In SR Linux, `prepend` takes a single `as-number` plus a `repeat-n` count; it does not take a list. With `repeat-n 3`, srl3 adds three extra copies of 65003, then adds its own ASN once more as usual when it sends the route over eBGP. srl2 receives AS path [65003, 65003, 65003, 65003] (4 AS hops). The path through srl1 still has [65001, 65003] (2 AS hops), so srl2 now prefers the indirect path.
+
+`policy-result next-policy` hands each prepended route on to the existing `export-connected` and `export-bgp` policies. Setting an export policy on the neighbor overrides the group's policy chain, so srl3 must still run those two policies or it would change *what* it advertises to srl2, not just the AS path.
 
 **Step 2: Verify the path change.**
 
@@ -684,11 +686,22 @@ set / routing-policy policy filter-host2 statement 10 match prefix-set reject-ho
 set / routing-policy policy filter-host2 statement 10 action policy-result reject
 set / routing-policy policy filter-host2 default-action policy-result accept
 set / network-instance default protocols bgp neighbor 10.1.2.2 import-policy [filter-host2]
+set / network-instance default protocols bgp neighbor 10.1.3.2 import-policy [filter-host2]
 commit now
 exit
 ```
 
-This rejects 10.1.4.0/24 from srl2 while accepting everything else.
+This rejects 10.1.4.0/24 while accepting everything else.
+
+**Why both neighbors?** Before exercise 2, srl1 can only learn 10.1.4.0/24 from srl2. Once the direct srl2-srl3 link is up, srl3 also re-advertises it to srl1 with AS path [65003, 65002]. If you filter only on the srl2 neighbor (10.1.2.2), srl1 simply installs the backup path via srl3 and host1 can still reach host2: redundancy routes around a filter applied to one peer. Filtering has to happen on every neighbor that could deliver the prefix.
+
+Setting an import policy on a neighbor overrides the `ebgp-peers` group's `import-all` for that neighbor. `filter-host2` ends in `default-action accept`, so all other routes are still accepted.
+
+You can see that both copies were received and rejected:
+```bash
+docker exec clab-dynamic-routing-bgp-srl1 sr_cli -c "show network-instance default protocols bgp routes ipv4 prefix 10.1.4.0/24"
+```
+Both paths (from 10.1.2.2 and 10.1.3.2) are listed with empty flags `<>`: received, but not valid for use.
 
 **Step 2: Verify the filter.**
 
@@ -709,6 +722,7 @@ docker exec clab-dynamic-routing-bgp-host1 ping -c 3 10.1.5.2
 docker exec -it clab-dynamic-routing-bgp-srl1 sr_cli
 enter candidate
 delete / network-instance default protocols bgp neighbor 10.1.2.2 import-policy
+delete / network-instance default protocols bgp neighbor 10.1.3.2 import-policy
 delete / routing-policy policy filter-host2
 delete / routing-policy prefix-set reject-host2
 commit now
