@@ -19,9 +19,9 @@ By the end of this lesson, you will be able to:
 - Ansible installed (`ansible --version`)
 - Basic YAML knowledge
 
-## Video Outline
+## Lesson Outline
 
-### 1. The Networking Stack -- Layers 1-4 (3 min)
+### 1. The Networking Stack -- Layers 1-4
 
 Every packet travels through a stack of layers. In Lesson 0, you built each one by hand:
 
@@ -34,7 +34,7 @@ Every packet travels through a stack of layers. In Lesson 0, you built each one 
 
 **Key insight:** When troubleshooting, work bottom-up. Is the link up? Can you see the MAC? Can you reach the IP? Is the port open?
 
-### 2. IP Addressing & Subnets (3 min)
+### 2. IP Addressing & Subnets
 
 **IP addresses** have two parts: a network portion and a host portion. The subnet mask determines where the split is.
 
@@ -55,7 +55,7 @@ arp -n
 show arpnd arp-entries
 ```
 
-### 3. Ansible 101 with Jinja2 (3 min)
+### 3. Ansible 101 with Jinja2
 
 **Why automate?** We have 2 routers today. What if we had 200? Manual configuration doesn't scale.
 
@@ -94,7 +94,7 @@ set / interface {{ iface.name }} subinterface 0 ipv4 address {{ iface.ipv4_addre
 
 The template is the same for every router. Only the variables change. That's the power of templating.
 
-### 4. Live Demo -- Deploy and Configure (3 min)
+### 4. Walkthrough -- Deploy and Configure
 
 ```bash
 # Navigate to lesson directory
@@ -110,7 +110,7 @@ ansible-playbook -i inventory.yml playbook.yml
 
 Ansible renders the Jinja2 template for each router using its host_vars, then pushes the CLI commands to SR Linux via the JSON-RPC API.
 
-### 5. Verification Commands (1 min)
+### 5. Verification Commands
 
 **On Linux hosts:**
 ```bash
@@ -130,7 +130,7 @@ show arpnd arp-entries
 show network-instance default route-table ipv4-unicast summary
 ```
 
-### 6. Recap + Teaser (30 sec)
+### 6. Recap and What's Next
 
 Adjacent pings work -- devices on the same subnet can reach each other. But host1 cannot ping host2 across the routers. The routers only know about their directly connected subnets. For everything else, you need routing -- and that's Lesson 3.
 
@@ -172,9 +172,8 @@ Convention: routers get `.1`, hosts get `.2`.
 │   └── README.md          # Hands-on exercises
 ├── solutions/
 │   └── README.md          # Exercise solutions
-├── tests/
-│   └── test_ip_fundamentals.py  # Automated validation
-└── script.md              # Video script
+└── tests/
+    └── test_ip_fundamentals.py  # Automated validation
 ```
 
 ## Key Commands Reference

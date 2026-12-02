@@ -20,9 +20,9 @@ By the end of this lesson, you will be able to:
 - Completed Lesson 2: IP Fundamentals
 - Ansible installed (`ansible --version`)
 
-## Video Outline
+## Lesson Outline
 
-### 1. Routing Table Fundamentals (3 min)
+### 1. Routing Table Fundamentals
 
 Every router maintains a routing table -- a list of known destinations and where to send packets for each one. In Lesson 2, routers only knew about their directly connected subnets. That's why cross-subnet pings failed.
 
@@ -36,7 +36,7 @@ Every router maintains a routing table -- a list of known destinations and where
 
 **Default gateways revisited:** In Lesson 2, hosts had default gateways to reach the router. Routers need routing entries too -- they won't forward packets to subnets they don't know about.
 
-### 2. Static Routes on SR Linux (2 min)
+### 2. Static Routes on SR Linux
 
 SR Linux requires a **next-hop-group** for each static route. This is a two-step process: create the group with the next-hop IP, then create the route pointing to that group.
 
@@ -52,7 +52,7 @@ set / network-instance default static-routes route 10.1.4.0/24 next-hop-group nh
 
 **When to use static routes:** Small networks, stub networks (single exit point), and default routes. They're simple and predictable, but they don't adapt to failures.
 
-### 3. Extending Ansible with Routes (3 min)
+### 3. Extending Ansible with Routes
 
 In Lesson 2, Ansible pushed interface configs. Now we add a second template for routes.
 
@@ -78,7 +78,7 @@ static_routes:
 
 **Playbook** gets a second task applying routes after interfaces. The template is the same for every router. Only the variables change.
 
-### 4. Live Demo -- Deploy and Configure (3 min)
+### 4. Walkthrough -- Deploy and Configure
 
 ```bash
 # Navigate to lesson directory
@@ -102,7 +102,7 @@ docker exec clab-routing-basics-host1 ping -c 3 10.1.5.2  # host1 -> host3
 docker exec clab-routing-basics-host2 ping -c 3 10.1.5.2  # host2 -> host3
 ```
 
-### 5. Multi-Hop Packet Trace (2 min)
+### 5. Multi-Hop Packet Trace
 
 Trace host2 (`10.1.4.2`) to host3 (`10.1.5.2`) through the hub:
 
@@ -113,7 +113,7 @@ Trace host2 (`10.1.4.2`) to host3 (`10.1.5.2`) through the hub:
 
 **Return path matters:** host3 sends the reply back through the same chain in reverse. If any router along the return path is missing a route, the reply gets dropped and the ping "fails" even though the request arrived.
 
-### 6. Recap + Teaser (30 sec)
+### 6. Recap and What's Next
 
 Static routes work for small topologies. But what happens when you have 50 routers? Or 500? You can't manually configure every route. Lesson 4 introduces dynamic routing protocols.
 
@@ -174,9 +174,8 @@ Convention: routers get `.1`, hosts get `.2`.
 │   └── README.md          # Hands-on exercises (6 total, 4 break/fix)
 ├── solutions/
 │   └── README.md          # Exercise solutions
-├── tests/
-│   └── test_routing_basics.py  # Automated validation
-└── script.md              # Video script
+└── tests/
+    └── test_routing_basics.py  # Automated validation
 ```
 
 ## Key Commands Reference

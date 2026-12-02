@@ -19,9 +19,9 @@ By the end of this lesson, you will be able to:
 - Containerlab installed ([Getting Started](../../../docs/getting-started.md))
 - Basic YAML knowledge
 
-## Video Outline
+## Lesson Outline
 
-### 1. What is Containerlab? (2 min)
+### 1. What is Containerlab?
 
 **The problem:**
 - Testing network changes is risky
@@ -39,7 +39,7 @@ By the end of this lesson, you will be able to:
 - Reproduce network issues locally
 - Automate network testing in CI/CD
 
-### 2. Getting Help & Resources (2 min)
+### 2. Getting Help & Resources
 
 **Documentation:** [containerlab.dev](https://containerlab.dev)
 - Quick start guides
@@ -54,7 +54,7 @@ By the end of this lesson, you will be able to:
 - [GitHub topic: containerlab](https://github.com/topics/containerlab)
 - [Official lab examples](https://github.com/srl-labs/containerlab/tree/main/lab-examples)
 
-### 3. Environment Setup (3 min)
+### 3. Environment Setup
 
 ```bash
 # Navigate to the lesson
@@ -79,7 +79,7 @@ docker images | grep srlinux
 
 > **Note:** We use a specific version tag instead of `latest` for reproducibility.
 
-### 4. Understanding Topology Files (4 min)
+### 4. Understanding Topology Files
 
 A topology file defines your network lab:
 
@@ -108,7 +108,7 @@ topology:
 - `image` - Container image to use
 - `topology.links` - Connections between nodes
 
-### 5. Deploying Your First Lab (3 min)
+### 5. Deploying Your First Lab
 
 ```bash
 # Deploy
@@ -131,7 +131,7 @@ containerlab deploy -t topology/lab.clab.yml
 +---+----------------+--------------+-------------------+------+---------+
 ```
 
-### 6. Working with Your Lab (3 min)
+### 6. Working with Your Lab
 
 **Inspect running labs:**
 ```bash
@@ -155,7 +155,7 @@ A:srl1# exit
 containerlab graph -t topology/lab.clab.yml
 ```
 
-### 7. Cleanup (1 min)
+### 7. Cleanup
 
 ```bash
 # Destroy the lab
@@ -186,9 +186,8 @@ graph LR
 │   └── README.md          # Hands-on exercises
 ├── solutions/
 │   └── README.md          # Exercise solutions
-├── tests/
-│   └── test_lab.py        # Automated validation
-└── script.md              # Video script
+└── tests/
+    └── test_lab.py        # Automated validation
 ```
 
 ## Key Commands Reference
