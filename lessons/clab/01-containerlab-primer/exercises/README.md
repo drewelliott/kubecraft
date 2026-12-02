@@ -63,8 +63,8 @@ Create a file `exercises/exercise1-output.md` with:
 2. Create a new topology file `exercises/three-node.clab.yml` with:
    - Three SR Linux nodes: `srl1`, `srl2`, `srl3`
    - Linear connectivity: srl1 -- srl2 -- srl3
-   - Use interface `e1-1` for srl1-srl2 link
-   - Use interface `e1-2` for srl2-srl3 link
+   - srl1-srl2 link: `e1-1` on both nodes
+   - srl2-srl3 link: `e1-2` on srl2, `e1-1` on srl3
 
 3. Deploy your topology:
    ```bash
@@ -88,7 +88,7 @@ Your topology should look like:
 
 ```mermaid
 graph LR
-    srl1[srl1] -- e1-1 --- srl2[srl2] -- e1-2 --- srl3[srl3]
+    srl1[srl1] -- "e1-1 ---- e1-1" --- srl2[srl2] -- "e1-2 ---- e1-1" --- srl3[srl3]
 ```
 
 ### Deliverables

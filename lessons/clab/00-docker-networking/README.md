@@ -88,7 +88,7 @@ iptables -t nat -A POSTROUTING -s 10.0.0.0/24 -o <host-iface> -j MASQUERADE
 ```mermaid
 graph TD
     subgraph Host["Host Network Namespace"]
-        BR["docker0 / br-study<br/>(Linux bridge)"]
+        BR["br-study<br/>10.0.0.254/24<br/>(Linux bridge)"]
         subgraph red [red namespace]
             VR["veth-r<br/>10.0.0.1/24"]
         end
@@ -99,6 +99,8 @@ graph TD
         VB --- |veth-b-br| BR
     end
 ```
+
+This is the namespace lab you build in the exercises. Docker's default `docker0` bridge (172.17.0.1/16) is wired the same way: each container is a namespace attached to the bridge by a veth pair.
 
 ## Key Concepts
 
